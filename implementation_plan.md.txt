@@ -1,0 +1,263 @@
+# REST API — Java Spring Boot + React
+
+A simple, clean REST API for **Task Management** — full CRUD, good patterns, no overengineering.
+
+---
+
+## Architecture Overview
+
+```mermaid
+graph LR
+    subgraph Frontend ["Frontend (React + Vite)"]
+        UI["UI Components"]
+        API_CLIENT["API Service (Axios)"]
+    end
+
+    subgraph Backend ["Backend (Spring Boot 3)"]
+        CONTROLLER["Controller Layer"]
+        SERVICE["Service Layer"]
+        REPOSITORY["Repository Layer"]
+        DB["H2 Database (dev)"]
+    end
+
+    UI --> API_CLIENT
+    API_CLIENT -->|HTTP REST| CONTROLLER
+    CONTROLLER --> SERVICE
+    SERVICE --> REPOSITORY
+    REPOSITORY --> DB
+```
+
+### Key Decisions
+
+| Decision | Choice | Why |
+|----------|--------|-----|
+| Java version | **17** | LTS, modern features, Spring Boot 3 requires it |
+| Spring Boot | **3.x** | Latest stable, auto-config, embedded Tomcat |
+| Database | **H2 (in-memory)** | Zero setup for dev, swap to PostgreSQL later |
+| Build tool | **Maven** | Simpler config than Gradle for small projects |
+| Frontend | **React + Vite** | Fast dev server, minimal config |
+| HTTP client | **Axios** | Clean API, interceptors, error handling |
+
+---
+
+## Folder Structure
+
+### Backend — `backend/`
+
+```
+backend/
+├── pom.xml
+├── src/
+│   ├── main/
+│   │   ├── java/com/taskapi/
+│   │   │   ├── TaskApiApplication.java          # Entry point
+│   │   │   ├── config/
+│   │   │   │   ├── CorsConfig.java              # CORS configuration
+│   │   │   │   └── DataInitializer.java         # Seed data (optional)
+│   │   │   ├── controller/
+│   │   │   │   └── TaskController.java          # REST endpoints
+│   │   │   ├── dto/
+│   │   │   │   ├── TaskRequest.java             # Input DTO
+│   │   │   │   └── TaskResponse.java            # Output DTO
+│   │   │   ├── exception/
+│   │   │   │   ├── GlobalExceptionHandler.java  # @ControllerAdvice
+│   │   │   │   └── ResourceNotFoundException.java
+│   │   │   ├── model/
+│   │   │   │   └── Task.java                    # JPA Entity
+│   │   │   ├── repository/
+│   │   │   │   └── TaskRepository.java          # JPA Repository
+│   │   │   └── service/
+│   │   │       ├── TaskService.java             # Interface
+│   │   │       └── TaskServiceImpl.java         # Implementation
+│   │   └── resources/
+│   │       └── application.properties           # App config
+│   └── test/
+│       └── java/com/taskapi/
+│           └── service/
+│               └── TaskServiceTest.java         # Unit tests
+```
+
+### Frontend — `frontend/`
+
+```
+frontend/
+├── package.json
+├── vite.config.js
+├── index.html
+├── src/
+│   ├── main.jsx
+│   ├── App.jsx
+│   ├── App.css
+│   ├── api/
+│   │   └── taskApi.js              # Axios instance + API calls
+│   ├── components/
+│   │   ├── TaskList.jsx            # Display all tasks
+│   │   ├── TaskForm.jsx            # Create/Edit form
+│   │   ├── TaskItem.jsx            # Single task card
+│   │   └── Layout.jsx              # App shell/layout
+│   └── styles/
+│       └── index.css               # Global styles
+```
+
+---
+
+## Main Components
+
+### Backend
+
+#### 1. Entity — `Task.java`
+```java
+@Entity
+public class Task {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String title;
+    private String description;
+    private boolean completed;
+    private LocalDateTime createdAt;
+}
+```
+
+#### 2. Repository — `TaskRepository.java`
+```java
+public interface TaskRepository extends JpaRepository<Task, Long> {
+    List<Task> findByCompletedOrderByCreatedAtDesc(boolean completed);
+}
+```
+
+#### 3. Service Interface — `TaskService.java`
+```java
+public interface TaskService {
+    List<TaskResponse> getAllTasks();
+    TaskResponse getTaskById(Long id);
+    TaskResponse createTask(TaskRequest request);
+    TaskResponse updateTask(Long id, TaskRequest request);
+    void deleteTask(Long id);
+}
+```
+
+#### 4. Controller — `TaskController.java`
+```java
+@RestController
+@RequestMapping("/api/tasks")
+public class TaskController {
+    // GET    /api/tasks         → all tasks
+    // GET    /api/tasks/{id}    → one task
+    // POST   /api/tasks         → create
+    // PUT    /api/tasks/{id}    → update
+    // DELETE /api/tasks/{id}    → delete
+}
+```
+
+#### 5. DTOs — Separate input/output from entity
+```java
+// TaskRequest  → what the client sends (title, description, completed)
+// TaskResponse → what the API returns (id, title, description, completed, createdAt)
+```
+
+#### 6. Global Exception Handler
+```java
+@ControllerAdvice
+public class GlobalExceptionHandler {
+    // Handles ResourceNotFoundException → 404
+    // Handles MethodArgumentNotValidException → 400
+    // Handles generic Exception → 500
+}
+```
+
+### Frontend
+
+| Component | Responsibility |
+|-----------|---------------|
+| `App.jsx` | Main layout, state management, routing |
+| `TaskList.jsx` | Renders list of tasks, handles filtering |
+| `TaskForm.jsx` | Form for creating/editing a task |
+| `TaskItem.jsx` | Single task card with edit/delete/toggle actions |
+| `taskApi.js` | Centralized Axios instance, all API calls |
+
+---
+
+## Design Patterns Used
+
+| Pattern | Where | Purpose |
+|---------|-------|---------|
+| **Layered Architecture** | Controller → Service → Repository | Separation of concerns, each layer has one job |
+| **Repository Pattern** | `TaskRepository` | Abstracts data access, Spring Data handles implementation |
+| **DTO Pattern** | `TaskRequest` / `TaskResponse` | Decouples API contract from internal entity, security |
+| **Dependency Injection** | All layers via `@Autowired` / constructor | Loose coupling, testability |
+| **Interface Segregation** (SOLID - I) | `TaskService` interface | Service can be swapped/mocked easily |
+| **Single Responsibility** (SOLID - S) | Each class has one clear job | Controller doesn't touch DB, Service doesn't know HTTP |
+| **Open/Closed** (SOLID - O) | Interface-based service | Extend with new implementations without modifying existing code |
+| **Global Exception Handler** | `@ControllerAdvice` | Centralized, consistent error responses |
+| **Builder Pattern** | DTOs with builder or static factory methods | Clean object construction |
+
+> [!NOTE]
+> This is intentionally **not** using hexagonal/clean architecture or CQRS — those are overkill for a small CRUD API. The 3-layer approach is the industry standard for this scale.
+
+---
+
+## API Endpoints
+
+| Method | Endpoint | Body | Response | Status |
+|--------|----------|------|----------|--------|
+| `GET` | `/api/tasks` | — | `List<TaskResponse>` | 200 |
+| `GET` | `/api/tasks/{id}` | — | `TaskResponse` | 200 / 404 |
+| `POST` | `/api/tasks` | `TaskRequest` | `TaskResponse` | 201 |
+| `PUT` | `/api/tasks/{id}` | `TaskRequest` | `TaskResponse` | 200 / 404 |
+| `DELETE` | `/api/tasks/{id}` | — | — | 204 / 404 |
+
+---
+
+## Build Roadmap
+
+### Phase 1 — Backend Foundation
+1. Initialize Spring Boot project (Maven, Java 17, dependencies: Web, JPA, H2, Validation)
+2. Create `Task` entity + `TaskRepository`
+3. Create DTOs (`TaskRequest`, `TaskResponse`)
+4. Create `TaskService` interface + `TaskServiceImpl`
+5. Create `TaskController` with all CRUD endpoints
+6. Add `GlobalExceptionHandler` + custom exceptions
+7. Configure CORS + `application.properties`
+8. Test with H2 console / curl / Postman
+
+### Phase 2 — Frontend
+1. Scaffold React app with Vite
+2. Set up Axios API service (`taskApi.js`)
+3. Build `Layout` component (app shell)
+4. Build `TaskList` + `TaskItem` components
+5. Build `TaskForm` (create + edit mode)
+6. Wire up all CRUD operations
+7. Add loading states + error handling
+8. Style with modern CSS (dark theme, animations)
+
+### Phase 3 — Polish
+1. Add input validation (backend: `@Valid`, frontend: form validation)
+2. Add basic unit tests for `TaskServiceImpl`
+3. Add seed data via `DataInitializer`
+4. Final UI polish + responsive design
+
+---
+
+## Open Questions
+
+> [!IMPORTANT]
+> **Domain choice**: I'm using a **Task Manager** (todo-list style) as the domain entity. Would you prefer a different domain? (e.g., Notes, Contacts, Products, Books)
+
+> [!IMPORTANT]
+> **Database**: Starting with **H2 in-memory** for simplicity. Do you want me to also configure **PostgreSQL/MySQL** as an alternative profile?
+
+> [!NOTE]
+> **Frontend routing**: For a single-entity CRUD, I'll keep it simple with **no router** (just conditional rendering). If you want multiple pages, I can add React Router.
+
+---
+
+## Verification Plan
+
+### Automated Tests
+- Unit tests for `TaskServiceImpl` using JUnit 5 + Mockito
+- Run: `mvn test` from the `backend/` directory
+
+### Manual Verification
+- Start backend: `mvn spring-boot:run` → test endpoints via curl or browser at `http://localhost:8080/api/tasks`
+- Start frontend: `npm run dev` → verify full CRUD flow in the UI
+- Test error scenarios: create task with empty title, fetch non-existent task, etc.

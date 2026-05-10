@@ -1,0 +1,28 @@
+#!/bin/sh
+# ----------------------------------------------------------------------------
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.
+# The ASF licenses this file to You under the Apache License, Version 2.0
+# ----------------------------------------------------------------------------
+
+# Maven Wrapper Script (mvnw) — auto-downloads Maven if not present
+# Usage: ./mvnw spring-boot:run
+
+set -e
+
+# Use JAVA_HOME if set, otherwise just "java"
+if [ -n "$JAVA_HOME" ]; then
+  javaCmd="$JAVA_HOME/bin/java"
+else
+  javaCmd="java"
+fi
+
+MAVEN_WRAPPER_JAR=".mvn/wrapper/maven-wrapper.jar"
+MAVEN_WRAPPER_PROPERTIES=".mvn/wrapper/maven-wrapper.properties"
+
+if [ -r "$MAVEN_WRAPPER_PROPERTIES" ]; then
+  distributionUrl=$(grep "distributionUrl" "$MAVEN_WRAPPER_PROPERTIES" | cut -d'=' -f2-)
+fi
+
+exec "$javaCmd" -jar "$MAVEN_WRAPPER_JAR" "$@"
